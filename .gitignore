@@ -1,6 +1,6 @@
 # 还原后生成的工作目录
 *.db-journal
-usda/
+/usda/
 __pycache__/
 *.pyc
 *.bak
@@ -17,7 +17,7 @@ fooddata_central.db
 intl_sea/*.pdf
 
 # 注意：以下有意提交，勿忽略
-#   data/usda/**/*.csv.gz.partNNN   USDA 分片
+#   data/usda/                USDA 占位说明 + 可选分片（注意 /usda/ 只忽略仓库根的工作目录）
 #   data/**/*.csv / *.xlsx           原始数据
 #   data/**/*.db                     OCR 成果库（小库，<2 MB）
 #   例外：data/china-ocr/*.db 是用户 OCR 成果，必须提交
