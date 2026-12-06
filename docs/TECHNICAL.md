@@ -4,7 +4,7 @@
 
 | 数据集 | 状态 | 内容 |
 |--------|------|------|
-| **USDA FoodData Central**（2026-04-30 完整包） | ✅ 已完成 | 美国农业部食品营养库，210 万条食品 / 2719 万条营养素记录 |
+| **USDA FoodData Central**（2026-10-29 完整包） | ✅ 已完成 | 美国农业部食品营养库，2,125,085 条食品 / 2,738 万条营养素记录 |
 | **中国食物成分表（标准版 第6版）** | ✅ 已完成 | 1677 条食物、61 个类别、31 项营养素（含英文名） |
 | **中国食物血糖生成指数（第6版附录）** | ✅ 已完成 | 259 条 GI 数据、11 个食物组，已与成分表食物做名称匹配 |
 | **中国居民膳食营养素参考摄入量（2023版）** | ✅ 已完成 | EAR / RNI / AI / UL / AMDR，277 行，逐行标注来源与核实状态 |
@@ -127,26 +127,30 @@ WHERE g.gi_value IS NOT NULL LIMIT 10;
 
 ## 四、USDA FoodData Central（已完成）
 
-已下载并导入**官方完整 CSV 整合包** `FoodData_Central_csv_2026-04-30.zip`（459 MB，481,517,495 字节，
+已下载并导入**官方完整 CSV 整合包** `FoodData_Central_csv_2026-10-29.zip`（484,700,676 字节，
 已通过 `unzip -t` 完整性校验）。
 
-导入结果（表已在 `nutrition.db` 中）：
+导入结果（**这些表在独立的 `usda_full.db` 中，不在 `nutrition.db` 里**）：
 
 | 表 | 行数 | 说明 |
 |----|------|------|
-| `food` | 2,101,279 | 食品入口表，主键 `fdc_id`，含 `data_type`、`description` |
-| `food_nutrient` | 27,195,013 | 食品-营养素-数值事实表（含 `fdc_id`、`nutrient_id`、`amount`） |
-| `branded_food` | 1,999,950 | 商业包装食品（含条码、品牌等） |
+| `food` | 2,125,085 | 食品入口表，主键 `fdc_id`，含 `data_type`、`description` |
+| `food_nutrient` | 27,387,667 | 食品-营养素-数值事实表（含 `fdc_id`、`nutrient_id`、`amount`） |
+| `branded_food` | 2,010,212 | 商业包装食品（含条码、品牌等） |
 | `nutrient` | 477 | 营养素字典（名称、单位） |
-| `food_category` / `measure_unit` / `food_portion` | — | 分类 / 计量单位 / 份量 |
+| `food_category` / `measure_unit` / `food_portation` | — | 分类 / 计量单位 / 份量 |
 | `foundation_food` `sr_legacy_food` `survey_food` | — | 各类型食物扩展属性 |
 
-视图：
-- `v_foods` — 统一食品视图（联 `food_category`，给出 `fdc_id, data_type, description, food_category, publication_date`）
-- `v_food_nutrients` — 人读的营养素视图（`fdc_id, nutrient_name, amount, unit_name`）
+视图（`usda_full.db`）：`v_food`、`v_food_clean`、`v_branded_serving`、`v_portion`，
+以及物化宽表 `food_macro`（9 项常用营养素按每 100 g 算好）。
 
-> 原始 zip 保留在 `/workspace/fdc/`，`extract/` 为解压目录（约 3.2 GB）。
-> 注：`food_nutrient` 是 2719 万行的大表，已在 `fdc_id`、`nutrient_id` 上建索引。
+> 原始 zip 与解压目录（3.2 GB）体积远超 GitHub 限制，只保留在本地；
+> 构建脚本与说明见 [`docs/USDA_FULL.md`](USDA_FULL.md)。
+> 注：`food_nutrient` 是 2738 万行的大表，已在 `fdc_id`、`nutrient_id` 上建索引。
+>
+> **与整合库的关系**：`nutrition_data.sql.gz` 中只有 `foundation_food`(498) 与 `sr_legacy_food`(7,793)
+> 两个子集表，加上 `norm_food` 中 `source='USDA'` 的 13,694 条归一化结果；
+> 212 万条完整数据（含 201 万品牌食品）在 `usda_full.db` 中，通过 `fdc_id` 关联。
 
 ---
 
@@ -291,7 +295,7 @@ WHERE desc LIKE '%(TH)%' LIMIT 10;   -- 泰国
 | 谷类 | 2,207 | 138 | 378 | 214 | 945 | 274 | 0 | 160 | 98 |
 | 水产 | 1,748 | 249 | 285 | 184 | 288 | 438 | 114 | 56 | 134 |
 | 水果 | 1,437 | 182 | 228 | 300 | 430 | 59 | 77 | 78 | 83 |
-| 乳蛋类 | 1,326 | 270 | 33 | 414 | 341 | 137 | 42 | 51 | 38 |
+| 乳蛋类 | 1,326 | 270 | 414 | 341 | 137 | 42 | 51 | 38 | 33 |
 | 豆类 | 846 | 81 | 0 | 53 | 351 | 64 | 43 | 142 | 112 |
 | 糖类 | 841 | 0 | 76 | 361 | 360 | 18 | 14 | 3 | 9 |
 | 零食 | 831 | 21 | 31 | 0 | 683 | 89 | 7 | 0 | 0 |
@@ -532,7 +536,7 @@ WHERE nutrient_cn='铁' AND age_group='18岁~';
 -- 2023版：只看已核实数据
 SELECT * FROM china_dri_2023 WHERE verified=1;
 
--- USDA：维生素C 高于 50mg 的食品（导入后可用）
+-- USDA：维生素C 高于 50mg 的食品（在 usda_full.db 中执行）
 SELECT f.description, fn.amount, n.unit_name
 FROM food_nutrient fn
 JOIN food f ON f.fdc_id = fn.fdc_id
@@ -548,18 +552,21 @@ ORDER BY fn.amount DESC LIMIT 50;
 ```
 /workspace/fdc/
 ├── nutrition.db                    ★ 整合库（SQLite，约 4.4 GB，3610 万行）
+├── usda_full.db                    ★ USDA 全量库（2.6 GB，含品牌食品，不在仓库）
 ├── china/
 │   ├── food_composition_full.csv   中国食物成分表原始数据
 │   ├── dri_2023.csv                DRIs 2023 纯文本副本
 │   └── glycemic_index_of_foods.json  GI 附录原始数据
 ├── intl/                           国际库原始 Excel（法/英/日/FAO 西非）
 ├── intl_sea/                       东南亚数据（印尼 TKPI CSV + 名称表 / 东盟 FCD PDF+CSV）
-├── usda/                           已解压的 USDA 完整 CSV 包（3.1 GB）
+├── usda/                           已解压的 USDA 完整 CSV 包（3.2 GB）
 ├── parts_full/                     USDA 分片下载临时文件（可删）
-├── FoodData_Central_csv_2026-04-30.zip  USDA 完整包（481,517,495 字节）
+├── FoodData_Central_csv_2026-10-29.zip  USDA 完整包（484,700,676 字节）
 ├── pdl_full.sh                     16 路分片并发下载器
 ├── dl.sh                           单连接断点续传下载器
 ├── build_db.py                     USDA CSV → SQLite（追加模式）
+├── import_usda_full.py             USDA 完整包 → usda_full.db（含品牌食品）
+├── build_usda_views.py             usda_full.db 宽表物化 + 视图
 ├── build_cn.py                     中国食物成分表 + DRIs → SQLite
 ├── build_intl.py                   国际库（法/英/日/西非）→ SQLite
 ├── build_sea.py                    东南亚（印尼/东盟）→ SQLite
