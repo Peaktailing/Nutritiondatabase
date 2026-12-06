@@ -4,7 +4,7 @@
 
 | 来源 | 数据量 | 说明 |
 |------|-------:|------|
-| **USDA FoodData Central**（美） | 2,101,279 食品 / 2,719 万条营养素 | 2026-04-30 完整包，全球最全 |
+| **USDA FoodData Central**（美） | 2,125,085 食品 / 2,738 万条营养素 | 2026-10-29 完整包，全球最全 |
 | **中国食物成分表 标准版 第6版** | 1,831 食物（已合并） | OCR 抽取 1,810 + 早期整理版补缺 21 |
 | **英国 CoFID 2021** | 2,886 食物 | McCance & Widdowson's 第7版 |
 | **法国 CIQUAL 2025** | 3,484 食物 | ANSES 官方 |
@@ -42,7 +42,7 @@ python3 scripts/query/query.py tables                    # 列出所有表
 
 ```
 ├── data/                ★ 全部原始数据（按国家/地区分目录，可追溯、可重算）
-│   ├── usda/                          USDA 原始数据（当前为空，数据已在成品库；见该目录 README）
+│   ├── usda/                          USDA 原始数据（当前为空，见该目录 README）
 │   ├── international/                 国际原始数据，按国家/地区分子目录：
 │   │   ├── france/                    法国 CIQUAL 2025
 │   │   ├── uk/                        英国 CoFID 2021
@@ -78,6 +78,7 @@ python3 scripts/query/query.py tables                    # 列出所有表
 └── docs/
     ├── TECHNICAL.md完整技术文档
     ├── REBUILD.md                     重新整合流程
+    ├── USDA_FULL.md                   USDA 全量库（含品牌食品）构建
     └── CROSS_DB_PLAN.md               跨库比对实测与决策记录
 ```
 
@@ -105,6 +106,9 @@ python3 scripts/query/query.py tables                    # 列出所有表
 | `fao_wafct_food` | 1,055 | FAO 西非 |
 
 还原后约 58 MB，含 28 张表。
+
+> 注：成品库中 USDA 部分只有 `foundation_food`(498) + `sr_legacy_food`(7,793) 两个子集表与 13,694 条 `norm_food` 记录；
+> `food` / `food_nutrient` / `branded_food` 三张大表**不在**成品库中，需按 [`docs/USDA_FULL.md`](docs/USDA_FULL.md) 另行建库。
 
 ---
 
@@ -242,12 +246,17 @@ bash tools/rebuild_all.sh    # 约 40 分钟，峰值磁盘 9 GB
 **补齐 USDA 原始数据**（`data/usda/` 当前只有说明文件，分片未入库）：
 
 ```bash
-curl -O https://fdc.nal.usda.gov/download-datasets/FoodData_Central_csv_2026-04-30.zip
-unzip FoodData_Central_csv_2026-04-30.zip -d usda/
-# 得到 usda/FoodData_Central_csv_2026-04-30/*.csv 后 rebuild_all.sh 会自动识别
+curl -O https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_csv_2026-10-29.zip
+unzip FoodData_Central_csv_2026-10-29.zip -d usda/
+# 得到 usda/FoodData_Central_csv_2026-10-29/*.csv 后 rebuild_all.sh 会自动识别
 ```
 
-> USDA 原始 CSV 3.1 GB，最大单文件 `food_nutrient.csv` 有 1709 MB，超过 GitHub 100 MB 限制，故设计了 gzip 后按 90 MB 分片的方案（工具见 `tools/split_usda.py`），但分片从未真正入库。**这不影响成品库**——USDA 数据已在 `nutrition_data.sql.gz` 中（`norm_food` 13,694 条 + 核心表）。详见 [`data/usda/README.md`](data/usda/README.md)。
+> **USDA 原始包的边界要说清楚**（2026-10-29 版实测）：
+>
+> - 完整包 zip 484,700,676 B（462 MiB），解压后 3.2 GB，最大单文件 `food_nutrient.csv` 1.80 GB，两者都超 GitHub 100 MB 硬限，**所以原始数据不在仓库里**，`data/usda/` 只有说明。
+> - `nutrition_data.sql.gz` 里**只有** `foundation_food`（498 行）与 `sr_legacy_food`（7,793 行）两个子集表，加上 `norm_food` 中 `source='USDA'` 的 13,694 条归一化结果。**`food`、`food_nutrient`、`branded_food` 三张大表并不在成品库里**，此前的文档写错了。
+> - 要用 210 万条完整数据（尤其 201 万条品牌食品），需自行下载原始包，用 `scripts/import/import_usda_full.py` 单独建库，见 [`docs/USDA_FULL.md`](docs/USDA_FULL.md)。
+> - 仓库成品库中的 USDA 部分来自 **2026-04-30** 版；换成 2026-10-29 版需重跑 `build_db.py` + `build_norm.py`。
 
 ---
 
