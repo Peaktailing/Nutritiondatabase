@@ -14,6 +14,9 @@ nutrition.db
 /nutrition.db-shm
 /nutrition.db-wal
 fooddata_central.db
+# USDA 全量库（2.6 GB）与原始包（462 MiB），只留构建脚本
+usda_full.db
+FoodData_Central_csv_*.zip
 intl_sea/*.pdf
 
 # 注意：以下有意提交，勿忽略
